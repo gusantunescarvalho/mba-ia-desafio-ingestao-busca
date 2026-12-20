@@ -1,155 +1,226 @@
-# Ingestão e Busca Semântica com LangChain e Postgres
+# Ingestão e Busca Semântica com LangChain
 
-## Objetivo
+Aplicação de RAG (Retrieval-Augmented Generation) que:
 
-Você deve entregar um software capaz de:
+- lê um arquivo PDF;
+- divide o conteúdo em partes menores;
+- cria embeddings com a API Gemini;
+- salva os embeddings no PostgreSQL com pgVector;
+- responde perguntas no terminal usando somente o conteúdo encontrado no PDF.
 
-- Ingestão: Ler um arquivo PDF e salvar suas informações em um banco de dados PostgreSQL com extensão pgVector.
-- Busca: Permitir que o usuário faça perguntas via linha de comando (CLI) e receba respostas baseadas apenas no conteúdo do PDF.
+## Tecnologias
 
-## Exemplo no CLI
+- Python 3.12
+- LangChain
+- Gemini API
+- PostgreSQL 17
+- pgVector
+- Docker e Docker Compose
 
-Faça sua pergunta:
+## Estrutura do projeto
 
-```
-PERGUNTA: Qual o faturamento da Empresa SuperTechIABrazil?
-RESPOSTA: O faturamento foi de 10 milhões de reais.
-
----
-
-Perguntas fora do contexto:
-
-PERGUNTA: Quantos clientes temos em 2024?
-RESPOSTA: Não tenho informações necessárias para responder sua pergunta.
-```
-
-## Tecnologias obrigatórias
-
-- Linguagem: Python
-- Framework: LangChain
-- Banco de dados: PostgreSQL + pgVector
-- Execução do banco de dados: Docker & Docker Compose (docker-compose fornecido no repositório de exemplo)
-
-## Pacotes recomendados
-
-- Split: `from langchain_text_splitters import RecursiveCharacterTextSplitter`
-- Embeddings (OpenAI): `from langchain_openai import OpenAIEmbeddings`
-- Embeddings (Gemini): `from langchain_google_genai import GoogleGenerativeAIEmbeddings`
-- PDF: `from langchain_community.document_loaders import PyPDFLoader`
-- Ingestão: `from langchain_postgres import PGVector`
-- Busca: `similarity_search_with_score(query, k=10)`
-
-## OpenAI
-
-- Crie uma API Key da OpenAI.
-- Você vai precisar de um modelo de embeddings e de um modelo de LLM para responder. Consulte a documentação oficial da OpenAI para ver os modelos disponíveis.
-
-## Gemini
-
-- Crie uma API Key da Google.
-- Você vai precisar de um modelo de embeddings e de um modelo de LLM para responder. Consulte a documentação oficial do Google para ver os modelos disponíveis.
-
-Os limites de requisições gratuitas dos modelos podem mudar com frequência. Para informações atualizadas, consulte a documentação oficial do Google.
-
-## Escolha dos modelos
-
-Este desafio não fixa modelos. Nomes e versões mudam com frequência e alguns são descontinuados, então faz parte do desafio consultar a documentação oficial do provedor que você escolher, ver quais modelos estão disponíveis no momento e selecionar os que atendem ao objetivo. Para o volume deste desafio, os modelos mais leves e baratos de cada provedor são suficientes.
-
-Atenção: modelos de embedding diferentes geram vetores com dimensões diferentes. A tabela de vetores é criada na primeira ingestão, já com a dimensão do modelo que você escolheu. Se você trocar de modelo de embeddings depois disso, a ingestão passa a falhar por incompatibilidade de dimensão. Nesse caso é responsabilidade sua apagar a collection existente (ou o volume do banco) e refazer a ingestão do zero com o novo modelo.
-
-## Requisitos
-
-### 1. Ingestão do PDF
-
-- O PDF deve ser dividido em chunks de 1000 caracteres com overlap de 150.
-- Cada chunk deve ser convertido em embedding.
-- Os vetores devem ser armazenados no banco de dados PostgreSQL com pgVector.
-
-### 2. Consulta via CLI
-
-Criar um script Python para simular um chat no terminal.
-
-Passos ao receber uma pergunta:
-
-- Vetorizar a pergunta.
-- Buscar os 10 resultados mais relevantes (k=10) no banco vetorial.
-- Montar o prompt e chamar a LLM.
-- Retornar a resposta ao usuário.
-
-Prompt a ser utilizado:
-
-```
-CONTEXTO:
-{resultados concatenados do banco de dados}
-
-REGRAS:
-- Responda somente com base no CONTEXTO.
-- Se a informação não estiver explicitamente no CONTEXTO, responda:
-  "Não tenho informações necessárias para responder sua pergunta."
-- Nunca invente ou use conhecimento externo.
-- Nunca produza opiniões ou interpretações além do que está escrito.
-
-EXEMPLOS DE PERGUNTAS FORA DO CONTEXTO:
-Pergunta: "Qual é a capital da França?"
-Resposta: "Não tenho informações necessárias para responder sua pergunta."
-
-Pergunta: "Quantos clientes temos em 2024?"
-Resposta: "Não tenho informações necessárias para responder sua pergunta."
-
-Pergunta: "Você acha isso bom ou ruim?"
-Resposta: "Não tenho informações necessárias para responder sua pergunta."
-
-PERGUNTA DO USUÁRIO:
-{pergunta do usuário}
-
-RESPONDA A "PERGUNTA DO USUÁRIO"
-```
-
-## Estrutura obrigatória do projeto
-
-Faça um fork do repositório para utilizar a estrutura abaixo: https://github.com/devfullcycle/mba-ia-desafio-ingestao-busca
-
-```
+```text
+.
 ├── docker-compose.yml
-├── requirements.txt      # Dependências
-├── .env.example          # Template das variáveis de ambiente
+├── requirements.txt
+├── .env.example
+├── document.pdf
 ├── src/
-│   ├── ingest.py         # Script de ingestão do PDF
-│   ├── search.py         # Script de busca
-│   ├── chat.py           # CLI para interação com usuário
-├── document.pdf          # PDF para ingestão
-└── README.md             # Instruções de execução
+│   ├── ingest.py
+│   ├── search.py
+│   └── chat.py
+└── README.md
 ```
 
-## VirtualEnv para Python
+## Pré-requisitos
 
-Crie e ative um ambiente virtual antes de instalar dependências:
+Antes de começar, instale:
 
-```
+- Python 3.12;
+- Docker com Docker Compose;
+- uma chave da API Gemini;
+- um arquivo PDF para ingestão.
+
+## Instalação
+
+Abra o terminal na pasta raiz do projeto.
+
+### 1. Criar o ambiente virtual
+
+Linux ou macOS:
+
+```bash
 python3 -m venv venv
 source venv/bin/activate
 ```
 
-## Ordem de execução
+Windows PowerShell:
 
-1. Subir o banco de dados:
-
+```powershell
+python -m venv venv
+venv\Scripts\Activate.ps1
 ```
+
+### 2. Instalar as dependências
+
+```bash
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
+
+## Configuração
+
+### 1. Criar o arquivo `.env`
+
+Linux ou macOS:
+
+```bash
+cp .env.example .env
+```
+
+Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+### 2. Preencher as variáveis
+
+Abra o arquivo `.env` e informe os valores:
+
+```env
+GOOGLE_API_KEY=sua_chave_da_api_gemini
+GOOGLE_EMBEDDING_MODEL='models/gemini-embedding-001'
+GOOGLE_LLM_MODEL='gemini-3.5-flash-lite'
+
+DATABASE_URL='postgresql+psycopg://postgres:postgres@localhost:5432/rag'
+PG_VECTOR_COLLECTION_NAME='my_collection'
+PDF_PATH='/caminho/absoluto/para/document.pdf'
+```
+
+Descrição das variáveis:
+
+- `GOOGLE_API_KEY`: chave da API Gemini.
+- `GOOGLE_EMBEDDING_MODEL`: modelo usado para transformar texto em embeddings.
+- `GOOGLE_LLM_MODEL`: modelo usado para gerar as respostas.
+- `DATABASE_URL`: URL de conexão com o PostgreSQL.
+- `PG_VECTOR_COLLECTION_NAME`: nome da collection de vetores.
+- `PDF_PATH`: caminho absoluto do PDF que será ingerido.
+
+> Não envie o arquivo `.env` para o Git. Ele contém informações locais e credenciais.
+
+## Iniciar o banco de dados
+
+Na pasta raiz do projeto, execute:
+
+```bash
 docker compose up -d
 ```
 
-2. Executar ingestão do PDF:
+Confira o status dos serviços:
 
+```bash
+docker compose ps
 ```
+
+O Compose inicia o PostgreSQL e cria a extensão `vector` necessária para armazenar embeddings.
+
+## Ingerir o PDF
+
+Com o ambiente virtual ativo e o banco em execução:
+
+```bash
 python src/ingest.py
 ```
 
-3. Rodar o chat:
+O script:
 
-```
+1. carrega o PDF informado em `PDF_PATH`;
+2. divide o texto em partes de até 1000 caracteres, com 150 caracteres de overlap;
+3. cria embeddings para cada parte;
+4. salva os resultados no PostgreSQL.
+
+A ingestão pode levar algum tempo. O projeto limita o tamanho dos lotes e aguarda entre as chamadas à API para respeitar os limites do plano gratuito da Gemini.
+
+## Executar o chat
+
+```bash
 python src/chat.py
 ```
 
-## Entregável
+Digite uma pergunta e pressione `Enter`. O programa:
 
-Repositório público no GitHub contendo todo o código-fonte e README com instruções claras de execução do projeto.
+1. transforma a pergunta em embedding;
+2. busca os 10 documentos mais relevantes;
+3. envia o contexto e a pergunta ao modelo Gemini;
+4. apresenta a resposta no terminal.
+
+Exemplo:
+
+```text
+PERGUNTA: Qual o faturamento da Empresa SuperTechIABrazil?
+RESPOSTA: O faturamento da empresa SuperTechIABrazil é de R$ 10.000.000,00.
+```
+
+Para encerrar, digite `sair`, `exit` ou `quit`.
+
+## Comandos úteis
+
+Parar os containers sem remover os dados:
+
+```bash
+docker compose down
+```
+
+Ver os logs do banco:
+
+```bash
+docker compose logs -f postgres
+```
+
+Apagar os dados do banco e iniciar novamente:
+
+```bash
+docker compose down -v
+docker compose up -d
+```
+
+> `docker compose down -v` remove permanentemente os dados armazenados no volume do PostgreSQL. Depois, execute `python src/ingest.py` novamente.
+
+## Solução de problemas
+
+### Container `postgres_rag` já existe
+
+Remova o container conflitante:
+
+```bash
+docker rm -f postgres_rag
+docker compose up -d
+```
+
+### Erro 429: limite de requisições
+
+O plano gratuito da Gemini pode atingir o limite de tokens por minuto. Aguarde o tempo informado pela API e execute novamente a ingestão.
+
+### Modelo não encontrado
+
+Verifique se `GOOGLE_EMBEDDING_MODEL` e `GOOGLE_LLM_MODEL` usam modelos disponíveis para sua conta. Nomes de modelos podem mudar com o tempo.
+
+### Erro de dimensão do vetor
+
+Se o modelo de embeddings foi alterado após uma ingestão, apague o volume do banco e faça uma nova ingestão:
+
+```bash
+docker compose down -v
+docker compose up -d
+python src/ingest.py
+```
+
+### Dependências não encontradas
+
+Confirme que o ambiente virtual está ativo e reinstale os pacotes:
+
+```bash
+source venv/bin/activate
+python -m pip install -r requirements.txt
+```
